@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>unini｜中日韓代購</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-weight: bold; background: #fff9e6; padding: 20px; line-height: 1.6; margin: 0; }
+.card { background: white; border-radius: 25px; padding: 35px 25px; max-width: 460px; margin: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+.header-area { text-align: center; margin-bottom: 25px; }
+.logo-img { width: 100px; height: auto; margin-bottom: 10px; }
+h2 { text-align: center; margin: 0; font-size: 34px; font-weight: 900; color: #333; letter-spacing: 1px; }
+.sub-title { font-size: 18px; color: #fca340; margin-top: 8px; display: block; }
+label { display: block; margin-top: 20px; font-size: 18px; color: #444; }
+input, .select-wrapper { margin-top: 10px; }
+input, select { width: 100%; padding: 16px; border-radius: 14px; font-size: 17px; font-weight: normal; box-sizing: border-box; border: 2px solid #eee; -webkit-appearance: none; background-color: #fff; transition: all 0.3s ease; }
+select:disabled { background-color: #f0f0f0; color: #aaa; }
+.select-wrapper { position: relative; }
+.select-wrapper::after { content: "▼"; font-size: 12px; color: #fca340; position: absolute; right: 15px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.result { background: #fff5cc; padding: 30px 20px; border-radius: 20px; margin-top: 25px; text-align: center; box-shadow: inset 0 2px 8px rgba(0,0,0,0.05); min-height: 130px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.result .label { font-size: 20px; color: #666; transition: all 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+.result.active .label { font-size: 16px; transform: translateY(-10px); color: #888; }
+.price-wrap { display: none; align-items: flex-end; justify-content: center; color: #333; opacity: 0; transform: translateY(30px); }
+.result.active .price-wrap { display: flex; animation: slideUpIn 0.5s cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+#displayPrice { font-size: 56px; font-weight: 900; line-height: 1; }
+#unitText { font-size: 18px; margin-left: 5px; margin-bottom: 8px; }
+@keyframes classicFlash { 0% { transform: scale(1); color: #333; } 50% { transform: scale(1.1); color: #fca340; } 100% { transform: scale(1); color: #333; } }
+.flash-animation { animation: classicFlash 0.5s ease-out; }
+@keyframes slideUpIn { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+.error-msg { display: none; color: #ff4d4d; font-size: 24px; font-weight: bold; }
+button { background: #f4c542; color: #333; border: none; margin-top: 30px; font-weight: 900; font-size: 20px; padding: 18px; width: 100%; border-radius: 16px; box-shadow: 0 5px 15px rgba(244,197,66,0.3); cursor: pointer; }
+.back-btn { background: #ddd; color: #666; margin-top: 15px; box-shadow: none; }
+.hidden { display: none; }
+
+
+#loadingOverlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(255, 255, 255, 0.8);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 9999;
+}
+.spinner {
+  width: 50px; height: 50px;
+  border: 5px solid #f3f3f3;
+  border-top: 5px solid #fca340;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div id="loadingOverlay">
+  <div class="spinner"></div>
+  <p style="margin-top: 15px; color: #fca340;">系統處理中，請稍候...</p>
+</div>
+
+<div class="card" id="page1">
+  <div class="header-area">
+    <h2>unini｜中日韓代購</h2>
+    <span class="sub-title">✨ 快速結帳系統 🛒🦔</span>
+  </div>
+
+  <label>1. 請輸入報價金額（不含金流手續費）</label>
+  <input type="number" id="price" placeholder="請輸入金額" inputmode="decimal">
+
+  <label>2. 訂購人帳號名稱</label>
+  <input type="text" id="username" placeholder="IG下單寫IG帳號名；Line下單寫Line名稱">
+
+  <label>3. 請選擇付款方式</label>
+  <div class="select-wrapper">
+    <select id="method" onchange="calc()" disabled>
+      <option value="">請選擇付款方式</option>
+      <option value="匯款">匯款（無手續費）</option>
+      <option value="ATM繳費">ATM繳費（手續費1%，每筆最低收取 15 元）</option>
+      <option value="超商條碼">超商條碼（手續費16元）</option>
+      <option value="貨到付款">貨到付款（10% 手續費，最低 50 元）</option>
+      <option value="空包">空包（運費 38 元）</option>
+    </select>
+  </div>
+
+  <div class="result" id="totalBox">
+    <span class="label">最終付款金額<br>（含金流手續費；中國平台需二補）</span>
+    <div class="price-wrap" id="priceContainer">
+      <span id="displayPrice">0</span>
+      <span id="unitText">元</span>
+    </div>
+    <div id="errorMsg" class="error-msg">此金額不支援貨到付款</div>
+  </div>
+
+  <button onclick="handleNext(event)">下一步➡️前往付款</button>
+</div>
+
+<div class="card hidden" id="bankPage">
+  <h2>匯款資訊 💳</h2>
+  <div style="background:#fff5cc; padding:25px; border-radius:20px; font-size:18px; margin-bottom:25px; line-height:2;">
+    🏦 銀行代碼：396 街口支付<br>
+    🔢 銀行帳號：910258499
+  </div>
+  <label>請複製匯款完成訊息並貼上於此處</label>
+  <input id="last5" placeholder="在此輸入回報內容">
+  <button onclick="handleSubmit(event)">送出訂單 ➔</button>
+  <button class="back-btn" onclick="goBack()">← 返回</button>
+</div>
+
+<div class="card hidden" id="donePage">
+  <h2>🎉 訂單完成！</h2>
+  <div style="text-align:center; padding:20px; font-size:18px;">
+    感謝您的訂購！我們已收到您的訂單資訊，<br>
+    對帳完成後會立即幫您下單，謝謝您！
+  </div>
+</div>
+
+<script>
+let finalPrice = 0;
+let realAmount = 0;
+let method = "";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbwlDae7bbtKRRPS5ktSDLZdJrh07cEt0YQPuLnQ4RDIhgnEmsfB3ChjeQohbVQsGJArLQ/exec";
+
+const priceInput = document.getElementById("price");
+const methodSelect = document.getElementById("method");
+const usernameInput = document.getElementById("username");
+const loadingOverlay = document.getElementById("loadingOverlay");
+
+function showLoading() { loadingOverlay.style.display = "flex"; }
+function hideLoading() { loadingOverlay.style.display = "none"; }
+
+['input', 'blur', 'change'].forEach(evt => {
+  priceInput.addEventListener(evt, () => {
+    if (priceInput.value > 0) {
+      methodSelect.disabled = false;
+      methodSelect.removeAttribute('disabled');
+    } else {
+      methodSelect.disabled = true;
+      methodSelect.value = "";
+    }
+    calc();
+  });
+});
+
+function calc() {
+  finalPrice = 0;
+  let price = parseFloat(priceInput.value) || 0;
+  method = methodSelect.value;
+  const priceContainer = document.getElementById("priceContainer");
+  const errorMsg = document.getElementById("errorMsg");
+  const displayPriceEl = document.getElementById("displayPrice");
+  const totalBox = document.getElementById("totalBox");
+
+  priceContainer.style.display = "none";
+  errorMsg.style.display = "none";
+  totalBox.classList.remove("active");
+  displayPriceEl.classList.remove("flash-animation");
+
+  if (price <= 0 || method === "") return;
+
+  realAmount = price;
+
+  if (method === "匯款" || method === "空包") {
+    finalPrice = price;
+  } else if (method === "ATM繳費") {
+    let fee = price * 0.01;
+    if (fee < 15) fee = 15;
+    finalPrice = price + fee;
+  } else if (method === "超商條碼") {
+    finalPrice = price + 16;
+  } else if (method === "貨到付款") {
+    if (price > 3500) {
+      errorMsg.style.display = "block";
+      finalPrice = -1;
+      return;
+    }
+    let fee = price * 0.1;
+    if (fee < 50) fee = 50;
+    finalPrice = price + fee;
+  }
+
+  finalPrice = Math.ceil(finalPrice);
+  displayPriceEl.innerText = finalPrice;
+  
+  void totalBox.offsetWidth; 
+  totalBox.classList.add("active");
+  priceContainer.style.display = "flex";
+  displayPriceEl.classList.add("flash-animation");
+}
+
+async function handleNext() {
+  if (!usernameInput.value) return alert("請輸入訂購人帳號名稱");
+  if (finalPrice === -1) return alert("此金額不支援貨到付款，請另選付款方式");
+  if (finalPrice <= 0) return alert("資訊填寫不完整");
+  
+  if (method === "匯款") {
+    document.getElementById("page1").classList.add("hidden");
+    document.getElementById("bankPage").classList.remove("hidden");
+  } else if (method === "空包") {
+    showLoading(); 
+    await sendDataToGAS("系統處理中，請稍候...");
+    window.location.href = "https://myship.7-11.com.tw/general/detail/GM2602264728286";
+  } else if (method === "貨到付款") {
+    showLoading(); 
+    await sendDataToGAS("系統處理中，請稍候...");
+    window.location.href = "https://forms.gle/sYYo4pm1bSFJrTAD7";
+  } else if (method === "ATM繳費" || method === "超商條碼") {
+    showLoading(); 
+    await sendDataToGAS("系統處理中，請稍候...");
+    window.location.href = "https://p.ecpay.com.tw/F689670";
+  }
+}
+
+async function handleSubmit() {
+  let last5 = document.getElementById("last5").value;
+  if(!last5) return alert("請回報匯款資訊");
+  
+  showLoading(); 
+  if(await sendDataToGAS(last5)) {
+    hideLoading(); 
+    document.getElementById("bankPage").classList.add("hidden");
+    document.getElementById("donePage").classList.remove("hidden");
+  } else {
+    hideLoading(); 
+    alert("傳送失敗，請檢查網路連線後再試一次");
+  }
+}
+
+async function sendDataToGAS(last5) {
+  try {
+    await fetch(GAS_URL, { 
+      method: "POST", 
+      mode: "no-cors", 
+      body: JSON.stringify({ 
+        username: usernameInput.value,
+        price: finalPrice, 
+        method: method, 
+        last5: last5, 
+        realAmount: realAmount, 
+        timestamp: new Date().toLocaleString() 
+      }) 
+    });
+    return true;
+  } catch (e) { return false; }
+}
+
+function goBack(){
+  document.getElementById("bankPage").classList.add("hidden");
+  document.getElementById("page1").classList.remove("hidden");
+}
+</script>
+</body>
+</html>
